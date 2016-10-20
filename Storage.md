@@ -5,7 +5,7 @@
 
 ## Create the logical disk
 
-```
+```bash
 # First create the volume  (raw has better performance over qcow2)
 # but if qcow2 needed use  -f qcow2 -o preallocation=metadata (https://kashyapc.com/2011/09/24/creating-a-qcow2-virtual-machine/)
 qemu-img create -f raw /var/lib/libvirt/images/tpc-flatfiles.img 61G
@@ -80,15 +80,40 @@ sudo adduser `id -un` libvirtd
 
 
 
-```
-qemu-img create -f raw /var/lib/libvirt/images/tmp-dbstore.img 10G
+```bash
+#!/bin/bash
 
-# For simplicity we will emulate the interactive interation with fdisk.
-# Each echo cmd is an option to fdisk, in order we:
-# o -> Create an
-# Source http://superuser.com/questions/332252/creating-and-formating-a-partition-using-a-bash-script
-ssh
-(echo o; echo n; echo p; echo 1; echo ; echo; echo w) | fdisk /dev/vdb
+for i in `seq 1 4`; do
+    for j in 1 2; do
+        L=tpc_g${i}b${j}                
+        DISK=/var/lib/libvirt/images/${L}-dbstore.img
+        # Attach the disk image
+        virsh attach-disk tpc0 --source ${DISK} --target vdb
+
+        # Create the partition
+        # For simplicity we will emulate the interactive interation with fdisk.
+        # Each echo cmd is an option to fdisk, in order we:
+        # o -> Create an clear the in memory partition table
+        # n -> new partition
+        # p -> primary partition
+        # 1 -> partition number 1
+        #   -> default - start at beginning of disk 
+        #   -> default, extend partition to end of disk
+        # w -> write the partition table
+        # Source http://superuser.com/questions/332252/creating-and-formating-a-partition-using-a-bash-script
+        ssh root@10.131.6.20 "(echo o; echo n; echo p; echo 1; echo ; echo; echo w) | fdisk /dev/vdb"
+
+        # Format
+        ssh root@10.131.6.20 "mkfs.ext4 -F -v -t ext4 -T largefile4 -m 0 -j -O extent -O dir_index /dev/vdb1"
+
+        # List Information
+        ssh root@10.131.6.20 "lsblk -o NAME,FSTYPE,SIZE,MOUNTPOINT,LABEL"
+
+        # Detach disk
+        virsh detach-disk tpc0  --target ${DISK}
+    done
+done
+
 ```
 
 
@@ -132,3 +157,8 @@ sed -e 's/\s*\([\+0-9a-zA-Z]*\).*/\1/' << EOF | grep -hn n
   w # write the partition table
   q # and we're done
 EOF
+
+
+mount -o nofail,noatime,nodiratime,nobarrier /dev/vdc1 /dbstore
+
+

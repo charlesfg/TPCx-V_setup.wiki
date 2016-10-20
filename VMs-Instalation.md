@@ -42,7 +42,9 @@ virt-clone --original tpc0 --name tpc-g1b1 --auto-clone
 
 ## Prepare the target VM
 
-```
+Using the [libguestfs|http://libguestfs.org/]
+
+```bash
 # Append the flatfiles
 
 virsh attach-disk tpc-g1b1 --source /var/lib/libvirt/images/tpc-flatfiles.img --target vdb --persistent
@@ -53,7 +55,6 @@ virsh attach-disk tpc-g1b1 --source /var/lib/libvirt/images/tpc-flatfiles.img --
 --domain tpc-g1b1 \
 --hostname tpc-g1b1 \
 --edit /etc/sysconfig/network-scripts/ifcfg-eth0:'s/10.131.6.20/10.131.6.32/g' \
---edit /etc/fstab:'eof && do{print "$_"; print "/dev/vdb1\t/vgenstore\text4\tdefaults\t0\t1\n"}' \
 --dry-run
 
 
@@ -72,15 +73,125 @@ virt-customize \
 ```
 
 
-Root Password: 
-r00t@tpc
+## Configure a Tier B Virtual Machine
 
-User:  user 
-passwd: tpc
-User:  postgres 
-passwd: p0stgr3s@tpc
+
+Before cloning its better to not had the disk attached permanentelly in the xml configuration of the guest machine. 
+
+We will create some scripts that automate the process described on the section "2.5  Configure a Tier B Virtual Machine" of the user's manual.
+
+
+### Configure the dbstore foldes
+
+In the root folder create the script `setup_dbstore_folders.sh `:
+
+```bash
+#!/bin/bash
+
+mkdir -p /dbstore/tpcv-data
+mkdir /dbstore/tpcv-index
+mkdir /dbstore/tpcv-temp
+chown -R postgres:postgres /dbstore
+```
+
+
+### Configure the postgres 
+
+
+In the root folder create the script `setup_postgres.sh `:
+
+
+```bash 
+#!/bin/bash -x
+PGDATA=/dbstore/tpcv-data
+GUEST_IP=`ifconfig | grep 10.131.6 | awk '{print $2}'`
+
+cat << EOF  >>/etc/systemd/system/postgresql-9.3.service
+.include /lib/systemd/system/postgresql-9.3.service
+Environment=PGDATA=/dbstore/tpcv-data
+EOF
+
+mkdir /etc/systemd/system/postgresql-9.3.service.d
+
+cat << EOF  >> /etc/systemd/system/postgresql-9.3.service.d/restart.conf
+[Service]
+Environment=PGDATA=/dbstore/tpcv-data
+EOF
+
+systemctl enable postgresql-9.3.service
+/usr/pgsql-9.3/bin/postgresql93-setup initdb
+systemctl start postgresql-9.3.service
+
+sed -i 's/peer\|ident/trust/g' /dbstore/tpcv-data/pg_hba.conf
+
+sed -i "s/^#listen.*/listen_addresses = 'localhost,${GUEST_IP}'/g" /dbstore/tpcv-data/postgresql.conf
+
+sed -i 's/^shared_buffers.*/shared_buffers = 1024MB/g' /dbstore/tpcv-data/postgresql.conf
+
+sed -i 's/^#wal_sync.*/wal_sync_method = open_datasync/g' /dbstore/tpcv-data/postgresql.conf
+
+sed -i 's/^#wal_wri.*/wal_writer_delay = 10ms/g' /dbstore/tpcv-data/postgresql.conf
+
+sed -i 's/^#checkpoint_seg.*/checkpoint_segments = 30/g' /dbstore/tpcv-data/postgresql.conf
+
+sed -i 's/^#checkpoint_comple.*/checkpoint_completion_target = 0.9/g' /dbstore/tpcv-data/postgresql.conf
+
+systemctl restart postgresql-9.3.service
+
+```
+
+
+In the postgres home folder create the script `create_database.sh `:
+
+```bash
+#!/bin/bash -x
+
+sed -i "s/Scaling\[1-4\]/Scaling[1-$(hostname | cut -c6)]/" /opt/VDb/pgsql/scripts/linux/env.sh
+cd /opt/VDb/pgsql/scripts/linux
+./setup.sh
+cd -
+```
+
+
+flatfile_dir=/vgenstore/flat_out
+
+
+
+
+virsh attach-disk tpc-g1b1  --source /var/lib/libvirt/images/tpc_g1b1-dbstore.img --target vdc
+
+
+
+```bash
+
+--edit /etc/fstab:'eof && do{print "$_"; print "/dev/vdb1\t/vgenstore\text4\tdefaults\t0\t1\n"}' \
+--edit /etc/fstab:'eof && do{print "$_"; print "/dev/vdc1\t/dbstore\text4\tnofail,noatime,nodiratime,nobarrier\t0\t1\n"}' \
+ 
+
+```
+
 
 
 perl -p -e 's/BOOTPROTO=static/BOOTPROTO=staasdadtic/g' /etc/sysconfig/network-scripts/ifcfg-eth0 
 
 perl -pe 'eof && do{chomp; print "$_ 20"; exit}' file.txt
+
+
+
+alias tpc0="ssh root@"
+
+
+alias tpc0="ssh root@10.131.6.20"
+alias tpc-drive="ssh root@10.131.6.30"
+alias tpc-g1a="ssh root@10.131.6.31"
+alias tpc-g1b1="ssh root@10.131.6.32"
+alias tpc-g1b2="ssh root@10.131.6.33"
+alias tpc-g2a="ssh root@10.131.6.34"
+alias tpc-g2b1="ssh root@10.131.6.35"
+alias tpc-g2b2="ssh root@10.131.6.36"
+alias tpc-g3a="ssh root@10.131.6.37"
+alias tpc-g3b1="ssh root@10.131.6.38"
+alias tpc-g3b2="ssh root@10.131.6.39"
+alias tpc-g4a="ssh root@10.131.6.40"
+alias tpc-g4b1="ssh root@10.131.6.41"
+alias tpc-g4b2="ssh root@10.131.6.42"
