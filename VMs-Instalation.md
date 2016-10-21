@@ -8,6 +8,14 @@ https://www.rivy.org/2013/02/creating-a-kvm-virtual-machine/
 https://raymii.org/s/articles/virt-install_introduction_and_copy_paste_distro_install_commands.html
 
 
+
+# Conventions
+
+TODO:  Explaing the VM naming rules that will help the automation scripts
+regex: tpc-(t[1-6])?g[1-4][ab][12]?
+
+
+
 # Command that worked, had to install everything interactively
 
 ```
@@ -28,6 +36,29 @@ virt-install \
 ```
 
 
+
+# Prepare /etc/hosts and reserve the IP-Addresses
+
+I've decided to use a private network for the TPCx-V cluster environment. So I reserved the IP addresses and created the following `/etc/hosts` into the base VM.
+
+```
+10.131.6.20     tpc0
+10.131.6.30     tpc-drive
+10.131.6.31     tpc-g1a
+10.131.6.32     tpc-g1b1
+10.131.6.33     tpc-g1b2
+10.131.6.34     tpc-g2a
+10.131.6.35     tpc-g2b1
+10.131.6.36     tpc-g2b2
+10.131.6.37     tpc-g3a
+10.131.6.38     tpc-g3b1
+10.131.6.39     tpc-g3b2
+10.131.6.40     tpc-g4a
+10.131.6.41     tpc-g4b1
+10.131.6.42     tpc-g4b2
+```
+
+This approach will help to ease all the automations when cloning the virtual machines.
 
 # Clone a VM
 
@@ -124,7 +155,11 @@ systemctl start postgresql-9.3.service
 
 sed -i 's/peer\|ident/trust/g' /dbstore/tpcv-data/pg_hba.conf
 
-sed -i "s/^#listen.*/listen_addresses = 'localhost,${GUEST_IP}'/g" /dbstore/tpcv-data/postgresql.conf
+
+sed -i 's/127.0.0.1\/32/0.0.0.0\/0/g' /dbstore/tpcv-data/pg_hba.conf
+
+
+sed -i "s/^#listen.*/listen_addresses = '*'/g" /dbstore/tpcv-data/postgresql.conf
 
 sed -i 's/^shared_buffers.*/shared_buffers = 1024MB/g' /dbstore/tpcv-data/postgresql.conf
 
@@ -181,17 +216,88 @@ perl -pe 'eof && do{chomp; print "$_ 20"; exit}' file.txt
 alias tpc0="ssh root@"
 
 
-alias tpc0="ssh root@10.131.6.20"
-alias tpc-drive="ssh root@10.131.6.30"
-alias tpc-g1a="ssh root@10.131.6.31"
-alias tpc-g1b1="ssh root@10.131.6.32"
-alias tpc-g1b2="ssh root@10.131.6.33"
-alias tpc-g2a="ssh root@10.131.6.34"
-alias tpc-g2b1="ssh root@10.131.6.35"
-alias tpc-g2b2="ssh root@10.131.6.36"
-alias tpc-g3a="ssh root@10.131.6.37"
-alias tpc-g3b1="ssh root@10.131.6.38"
-alias tpc-g3b2="ssh root@10.131.6.39"
-alias tpc-g4a="ssh root@10.131.6.40"
-alias tpc-g4b1="ssh root@10.131.6.41"
-alias tpc-g4b2="ssh root@10.131.6.42"
+
+
+
+
+# Setup the virst VM Tier A 
+
+
+```
+virt-clone --original tpc0 --name tpc-g1a --auto-clone
+
+/opt/tpc/libguestfs-1.34.2/run virt-customize \
+--domain tpc-g1a \
+--hostname tpc-g1a \
+--edit /etc/sysconfig/network-scripts/ifcfg-eth0:'s/10.131.6.20/10.131.6.31/g' \
+--edit /
+--dry-run
+```
+
+
+* Follow the instructions on the User guide with the following caveat:
+    - When trying to check that you can reach the same database via ODBC use the `./traderesult` instead of `./tradestatus`. The later issue the `SQL Failed` error without any further information, but being able to connect to the database . I lost too much time trying to figure out what was going wrong. After running `tradestatus` I've checked that some queries had `SQL Failed` erros but others had `SQL Success` status
+
+
+
+## Change the Two Data Sourses
+
+Usign the SSH passwordless we will change 
+
+```sh
+for i in  1 2; do 
+H=$(hostname | sed "s/a/b$i/g") ; 
+    /opt/tpc/libguestfs-1.34.2/run virt-customize \
+        --domain tpc-g1a \
+        --hostname tpc-g1a \
+        --edit /etc/odbc.ini:"s/tpc-g1b$i/$H/g" \
+        --dry-run
+done
+
+```
+
+## Create a script to validate all the cloned tpc-gXa
+
+Into the postgres user home create the `tpc-gXa_connectivity_check.sh` script: 
+
+```bash
+#!/bin/bash
+set -x
+
+cd 
+rm -fv /opt/VDb/pgsql/dml/test_programs/traderesult
+sed -i 's/DSN=PSQL[1-3]/DSN=PSQL2/g' /opt/VDb/pgsql/dml/test_programs/traderesult.c
+for i in  1 2;
+do 
+    export PGHOST=$(hostname | sed "s/a/b$i/g")
+
+    psql tpcv -c "select count(*) from sector"    
+    cd /opt/VDb/pgsql/dml/test_programs
+    make traderesult
+    ./traderesult 2>&1 | grep Success
+    rm -fv traderesult    
+    sed -i 's/DSN=PSQL[1-3]/DSN=PSQL3/g' /opt/VDb/pgsql/dml/test_programs/traderesult.c
+done
+
+```
+
+
+tpc0    10.131.6.20
+tpc-drive   10.131.6.30
+tpc-g1a 10.131.6.31
+tpc-g1b1    10.131.6.32
+tpc-g1b2    10.131.6.33
+tpc-g2a 10.131.6.34
+tpc-g2b1    10.131.6.35
+tpc-g2b2    10.131.6.36
+tpc-g3a 10.131.6.37
+tpc-g3b1    10.131.6.38
+tpc-g3b2    10.131.6.39
+tpc-g4a 10.131.6.40
+tpc-g4b1    10.131.6.41
+tpc-g4b2    10.131.6.42
+
+
+TODO: 
+
+ - Configurar os clones do vg[1-4]b[12]
