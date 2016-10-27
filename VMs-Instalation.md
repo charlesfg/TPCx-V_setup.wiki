@@ -107,10 +107,15 @@ virt-customize \
 ## Configure a Tier B Virtual Machine
 
 
-Before cloning its better to not had the disk attached permanentelly in the xml configuration of the guest machine. 
+The ideia here is to setup a base tier B vm to later clone it programatically using the scripts left in the base tier B vm.  We decided to use separeted disk as the main storage for the databases, since each group have different capacity necessity and we can automate the disk partition and formating. Before this step, you should create each disk that will store the dbstore folder.   (check [[ the storage page|storage]]).
+
+Before cloning its better to not had the disk attached permanentelly in the xml configuration of the guest machine.  
 
 We will create some scripts that automate the process described on the section "2.5  Configure a Tier B Virtual Machine" of the user's manual.
 
+### Setup the First VM 
+
+First interactively follow the steps in the user guide taking into account the following steps to further automate the creation of the remaining tier's B vm.
 
 ### Configure the dbstore foldes
 
@@ -188,11 +193,6 @@ cd -
 ```
 
 
-flatfile_dir=/vgenstore/flat_out
-
-
-
-
 virsh attach-disk tpc-g1b1  --source /var/lib/libvirt/images/tpc_g1b1-dbstore.img --target vdc
 
 
@@ -211,13 +211,25 @@ perl -p -e 's/BOOTPROTO=static/BOOTPROTO=staasdadtic/g' /etc/sysconfig/network-s
 
 perl -pe 'eof && do{chomp; print "$_ 20"; exit}' file.txt
 
+## Automatically generate the others Tier B VMs.
+
+The tier B vm, using our convention, is the `tpc-g1b1` so, at this stage, it already have all the following content. Use the script `clone_all_tierBvms.sh` in the host machine to clone all the necessary tier B vms. 
 
 
-alias tpc0="ssh root@"
+:warning: **obs** Remember to attach permanently the disks on the base TierB VM and changet the `/etc/fstab`
 
 
+```
+    virsh attach-disk tpc-g1b1 --source /var/lib/libvirt/images/tpc-flatfiles.img \
+        --target vdb --persistent
+    virsh attach-disk tpc-g1b1 --source /var/lib/libvirt/images/tpc-g1b1-dbstore.img \
+        --target vdc --persistent
+    /opt/tpc/libguestfs-1.34.2/run virt-customize \
+            --domain tpc-g1b1 \
+            --edit /etc/fstab:'eof && do{print "$_"; print "/dev/vdb1\t/vgenstore\text4\tdefaults\t0\t1\n"}' \
+            --edit /etc/fstab:'eof && do{print "$_"; print "/dev/vdc1\t/dbstore\text4\tnofail,noatime,nodiratime,nobarrier\t0\t1\n"}'
 
-
+```
 
 
 # Setup the virst VM Tier A 
@@ -242,23 +254,27 @@ virt-clone --original tpc0 --name tpc-g1a --auto-clone
 
 ## Change the Two Data Sourses
 
-Usign the SSH passwordless we will change 
+Usign the SSH passwordless we will setup the new cloned vms using the following scripts under the root folder of the new vm.
+
+### `change_vma_datasource.sh`
 
 ```sh
+#!/bin/bash
+
+set -o verbose
+set -o errexit
+
 for i in  1 2; do 
-H=$(hostname | sed "s/a/b$i/g") ; 
-    /opt/tpc/libguestfs-1.34.2/run virt-customize \
-        --domain tpc-g1a \
-        --hostname tpc-g1a \
-        --edit /etc/odbc.ini:"s/tpc-g1b$i/$H/g" \
-        --dry-run
+        H=$(hostname | sed "s/a/b$i/g") ; 
+        sed  -i "s/tpc-g1b$i/$H/g" /etc/odbc.ini
 done
+
 
 ```
 
-## Create a script to validate all the cloned tpc-gXa
+### `tpc-gXa_connectivity_check.sh`
 
-Into the postgres user home create the `tpc-gXa_connectivity_check.sh` script: 
+
 
 ```bash
 #!/bin/bash
@@ -278,7 +294,20 @@ do
     rm -fv traderesult    
     sed -i 's/DSN=PSQL[1-3]/DSN=PSQL3/g' /opt/VDb/pgsql/dml/test_programs/traderesult.c
 done
+```
 
+
+
+# Setup the driver VM
+
+
+* Run the following commands to check if the ssh will work  (accept the hosts) and check the connectivity
+
+```
+
+for i in `cat /etc/hosts | grep tpc-g | awk '{print $2}' `; do ssh -o 'StrictHostKeyChecking no'  $i hostname && whoami; done
+
+for i in `cat /etc/hosts | grep tpc-g | awk '{print $2}' `; do su postgres -c "ssh -o 'StrictHostKeyChecking no'  $i hostname && whoami"; done
 ```
 
 
