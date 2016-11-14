@@ -311,22 +311,115 @@ for i in `cat /etc/hosts | grep tpc-g | awk '{print $2}' `; do su postgres -c "s
 ```
 
 
-tpc0    10.131.6.20
-tpc-drive   10.131.6.30
-tpc-g1a 10.131.6.31
-tpc-g1b1    10.131.6.32
-tpc-g1b2    10.131.6.33
-tpc-g2a 10.131.6.34
-tpc-g2b1    10.131.6.35
-tpc-g2b2    10.131.6.36
-tpc-g3a 10.131.6.37
-tpc-g3b1    10.131.6.38
-tpc-g3b2    10.131.6.39
-tpc-g4a 10.131.6.40
-tpc-g4b1    10.131.6.41
-tpc-g4b2    10.131.6.42
+## Caveat about changing the `vcfg.properties`
+
+* Avoid the use of localhost for some component of the architecture that seem to run locally. The documentation its no so clear about some parameters and it's not clear if it would only be used locally or accessed by the vconnectors as well.
 
 
-TODO: 
+
+## Problems when running the runme.sh
+
+* You also have to copy the `testbed.properties` to `/opt/VDriver/jar/`. You find a copy of this file on :
+* for some reason the checksum step failed and you should rsync the /opt/VDriver folder on the tpc-gXbY vms.
+
+
+```
+for i in `cat /etc/hosts | grep tpc-g | awk '{print $2}' `; 
+do 
+    ssh -o 'StrictHostKeyChecking no'  $i hostname && uptime; 
+done
+```
+
+
+
+
+### Failed Runs 
+
+* I've noticed that no Trade Request was received: 
+```
+2016-11-10 14:58:27.000 MEE-0-0 Lsnr:   Trade Requests received: 0
+2016-11-10 14:58:27.000 MEE-1-0 Lsnr:   Trade Requests received: 0
+2016-11-10 14:58:27.000 MEE-2-0 Lsnr:   Trade Requests received: 0
+2016-11-10 14:58:27.000 MEE-3-0 Lsnr:   Trade Requests received: 0
+2016-11-10 14:58:27:674 VMee-0 Main: Waiting for the command to shut
+```
+
+
+* I've found those suspect logging output that I couldn't (yet) discorver what they mean, maybe they can help in spot what could be wrong. 
+* They were collected from the direct output of the runme.sh script
+
+```
+1: WARNING: num_found = 20, num_updated = 10 (numrows = 20)
+1: WARNING: num_found = 20, num_updated = 11 (numrows = 20)
+1: WARNING: num_found = 20, num_updated = 12 (numrows = 20)
+1: WARNING: num_found = 20, num_updated = 13 (numrows = 20)
+1: WARNING: num_found = 20, num_updated = 14 (numrows = 20)
+1: WARNING: num_found = 20, num_updated = 16 (numrows = 20)
+1: WARNING: num_found = 20, num_updated = 1 (numrows = 20)
+1: WARNING: num_found = 20, num_updated = 2 (numrows = 20)
+1: WARNING: num_found = 20, num_updated = 3 (numrows = 20)
+1: WARNING: num_found = 20, num_updated = 4 (numrows = 20)
+1: WARNING: num_found = 20, num_updated = 5 (numrows = 20)
+1: WARNING: num_found = 20, num_updated = 6 (numrows = 20)
+1: WARNING: num_found = 20, num_updated = 7 (numrows = 20)
+1: WARNING: num_found = 20, num_updated = 8 (numrows = 20)
+1: WARNING: num_found = 20, num_updated = 9 (numrows = 20)
+
+Unexpected response status received: -1012.
+Unexpected response status received: -211.
+Unexpected response status received: 641.
+Unexpected response status received: -721.
+
+```
+
+
+Also I've noticed that there's no transaction sent to the vmee. I've sniffed the ports where the vmee were listen:
+
+```
+
+```
+
+
+
+# Utilities for inspecting all VMs
+
+I've created those alias to ease the work when inspecting configurations on the VMs.
+
+```bash
+function runAt(){
+    TARGET=$1
+    shift;
+    for i in `cat /etc/hosts | grep $TARGET | awk '{print $2}'`; do  
+        echo $i; 
+        ssh $i $@; 
+    done
+}
+
+
+alias runatall="runAt tpc-g"
+alias runata="runAt tpc-g[0-9]a"
+alias runatb="runAt tpc-g[0-9]b"
+
+```
+
+
+# TODO: 
 
  - Configurar os clones do vg[1-4]b[12]
+
+```
+ for i in `cat /etc/hosts | grep 'tpc-g' | awk '{print $2}'`; do  echo $i; ssh $i 'ssh -o "StrictHostKeyChecking no" 10.131.6.30 "hostname && whoami"'; done
+
+
+for i in `cat /etc/hosts | grep 'tpc-g' | awk '{print $2}'`; do  
+    echo $i; 
+    rsync -avz $i:/etc/hosts
+done
+
+for i in `cat /etc/hosts | grep 'tpc-g' | awk '{print $2}'`; do  
+    echo $i; 
+ scp /opt/VDriver/scripts/rhel6/runme.sh  postgres@$i:/opt/VDriver/scripts/rhel6/runme.sh 
+done
+
+for i in *.log; do echo :::::::::: $i ::::::::::::::; grep -A 25 'Iteration: 1' $i ; done
+```
