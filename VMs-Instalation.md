@@ -400,6 +400,27 @@ alias runatall="runAt tpc-g"
 alias runata="runAt tpc-g[0-9]a"
 alias runatb="runAt tpc-g[0-9]b"
 
+
+
+# Usage :
+# $1 ->target filter
+# $2 ->directory target
+# $3 ->files
+function copyTo(){
+    TARGET=$1
+    shift;
+    TARGET_DIR=$1
+    shift;
+    for i in `cat /etc/hosts | grep $TARGET | awk '{print $2}'`; do  
+        echo $i; 
+        scp $@ ${i}:${TARGET_DIR} 
+    done   
+}
+
+
+alias copytoall="copyTo tpc-g"
+alias copytoa="copyTo tpc-g[0-9]a"
+alias copytob="copyTo tpc-g[0-9]b"
 ```
 
 
@@ -423,3 +444,8 @@ done
 
 for i in *.log; do echo :::::::::: $i ::::::::::::::; grep -A 25 'Iteration: 1' $i ; done
 ```
+
+
+for i in `cat /etc/hosts | grep 'tpc-g' | awk '{print $2}'`; do  
+    rsync -avz /opt/VDriver/ $i:/opt/VDriver/
+done
