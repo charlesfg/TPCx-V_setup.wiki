@@ -16,3 +16,10 @@ alias vstarta="virsh list --all | grep g[1-9]a | grep 'shut off' | awk '{print \
 alias vla='virsh list --all'
 
 ```
+
+
+
+# Xen help
+
+
+xl 

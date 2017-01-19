@@ -3,7 +3,7 @@
 
 # Create  and mount a logical Volume
 
-## Create the logical disk
+## Create the logical disk (libvirt approach)
 
 ```bash
 # First create the volume  (raw has better performance over qcow2)
@@ -29,14 +29,56 @@ echo -e "/dev/vdb1\t/vgenstore\text4\tdefaults\t0\t1" >> /etc/fstab
 
 ```
 
-## Detach a logical disk 
+### Detach a logical disk 
 
 ```
 virsh detach-disk tpc0  --target /var/lib/libvirt/images/tpc-flatfiles.img  --persistent
 ```
 
 
+### Create the Flat Files Partition! (xen/host approach)
+
+ - All Tier B VMs use the same flat files for populating the databases so we will use it mounted as a separated disk
+
+```sh
+# As root on the Xen host
+lvcreate -L60G -n tpc-flatfiles oxum-vg
+
+# Stop the guest tpc 0
+# Change the config adding the new partition
+
+# Log on Guest
+
+# - Create the partition
+#   For simplicity we will emulate the interactive interation with fdisk.
+#       Each echo cmd is an option to fdisk, in order we:
+#       o -> Create an clear the in memory partition table
+#       n -> new partition
+#       p -> primary partition
+#       1 -> partition number 1
+#         -> default - start at beginning of disk 
+#         -> default, extend partition to end of disk
+#       w -> write the partition table
+# Source http://superuser.com/questions/332252/creating-and-formating-a-partition-using-a-bash-script
+(echo o; echo n; echo p; echo 1; echo ; echo; echo w) | fdisk /dev/xvdc
+# List the block devices to check if everything went ok
+lsblk -o NAME,FSTYPE,SIZE,MOUNTPOINT,UUID,LABEL
+mkfs.ext4 -F -v -t ext4 -T largefile4 -m 0 -j -O extent -O dir_index /dev/xvdc1
+
+# Persist on fstab
+echo -e "/dev/xvdc1\t/vgenstore\text4\tdefaults\t0\t1" >> /etc/fstab
+
+# create the directory and mount 
+mkdir /vgenstore
+mount /dev/xvdc1 /vgenstore
+df -h
+
+# Generate the files following the section 2.5.3  Create the Flat Files on User's Guide
+```
+
 ## Create all the "dbstore" disk for all databases vms.
+
+### LibVirt Approach
 
 For simplicity I decided to create all the disks at first then format 
 
@@ -65,10 +107,38 @@ done
 
 ```
 
+### Xen/LVM Approach
+
+```  bash
+#!/bin/bash
+# create_dbstores_lvm.sh
+
+declare -A STORE_SIZE  # Create an associative array
+
+# Size of the dbstore in Gb (based on db + backup )
+STORE_SIZE[tpc_g1]=43
+STORE_SIZE[tpc_g2]=81
+STORE_SIZE[tpc_g3]=121
+STORE_SIZE[tpc_g4]=159
+
+
+
+for i in `seq 1 4`; do
+    for j in 1 2; do
+        L=tpc_g${i}b${j}
+        S=${STORE_SIZE[tpc_g${i}]}  
+        echo  "Creating disk for the vm $L with $S GB"
+        lvcreate -L${S}G -n ${L}-dbstore oxum-vg        
+    done
+done
+```
 
 ## Formating all the disks 
 
-To this happen I've setup a user whit ssh access to a VM withou password (to be able to run commands inside the vm without interactively login in) and add it to the libvirt group (so it can be abble to run virsh commands). 
+
+### LibVirt Approach
+
+To this happen I've setup a user with ssh access to a VM without password (to be able to run commands inside the vm without interactively login in) and add it to the libvirt group (so it can be abble to run virsh commands). 
 
 For all drives we will mount it in the 
 
@@ -116,7 +186,44 @@ done
 
 ```
 
+### Xen/LVM Approach
 
+
+```bash
+#!/bin/bash
+
+for i in `seq 1 4`; do
+    for j in 1 2; do
+        L=tpc_g${i}b${j}                
+        DISK=phy:/dev/oxum-vg/${L}-dbstore
+        # Attach the disk image
+        xl block-attach tpc0 ${DISK} xvdd rw
+
+        # Create the partition
+        # For simplicity we will emulate the interactive interation with fdisk.
+        # Each echo cmd is an option to fdisk, in order we:
+        # o -> Create an clear the in memory partition table
+        # n -> new partition
+        # p -> primary partition
+        # 1 -> partition number 1
+        #   -> default - start at beginning of disk 
+        #   -> default, extend partition to end of disk
+        # w -> write the partition table
+        # Source http://superuser.com/questions/332252/creating-and-formating-a-partition-using-a-bash-script
+        ssh root@10.0.0.20 "(echo o; echo n; echo p; echo 1; echo ; echo; echo w) | fdisk /dev/xvdd"
+
+        # Format
+        ssh root@10.0.0.20 "mkfs.ext4 -F -v -t ext4 -T largefile4 -m 0 -j -O extent -O dir_index /dev/xvdd1"
+
+        # List Information
+        ssh root@10.0.0.20 "lsblk -f"
+
+        # Detach disk
+        xl block-detach tpc0 xvdd
+    done
+done
+
+```
 
 
 ## Misc Command that could be util

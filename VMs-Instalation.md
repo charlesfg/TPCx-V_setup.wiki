@@ -42,20 +42,20 @@ virt-install \
 I've decided to use a private network for the TPCx-V cluster environment. So I reserved the IP addresses and created the following `/etc/hosts` into the base VM.
 
 ```
-10.131.6.20     tpc0
-10.131.6.30     tpc-drive
-10.131.6.31     tpc-g1a
-10.131.6.32     tpc-g1b1
-10.131.6.33     tpc-g1b2
-10.131.6.34     tpc-g2a
-10.131.6.35     tpc-g2b1
-10.131.6.36     tpc-g2b2
-10.131.6.37     tpc-g3a
-10.131.6.38     tpc-g3b1
-10.131.6.39     tpc-g3b2
-10.131.6.40     tpc-g4a
-10.131.6.41     tpc-g4b1
-10.131.6.42     tpc-g4b2
+10.0.0.20     tpc0
+10.0.0.30     tpc-drive
+10.0.0.31     tpc-g1a
+10.0.0.32     tpc-g1b1
+10.0.0.33     tpc-g1b2
+10.0.0.34     tpc-g2a
+10.0.0.35     tpc-g2b1
+10.0.0.36     tpc-g2b2
+10.0.0.37     tpc-g3a
+10.0.0.38     tpc-g3b1
+10.0.0.39     tpc-g3b2
+10.0.0.40     tpc-g4a
+10.0.0.41     tpc-g4b1
+10.0.0.42     tpc-g4b2
 ```
 
 This approach will help to ease all the automations when cloning the virtual machines.

@@ -36,7 +36,7 @@ ssh ubuntu@$(uvt-kvm ip test)
 
  - **Error**: _uvt-kvm: error: libvirt: Requested operation is not valid: network 'default' is not active_
      + Check for `sudo virsh net-list --all` and if it is inactivated try: `sudo virsh net-start default`
-     + 
+     
 ```
 # Get Ip from gest in virsh
     for mac in `virsh domiflist b2bua |grep -o -E "([0-9a-f]{2}:){5}([0-9a-f]{2})"` ; do arp -e |grep $mac  |grep -o -P "^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}" ; done
@@ -55,6 +55,15 @@ ssh ubuntu@$(uvt-kvm ip test)
 ```
 ```
 
+
+## LibVirt
+
+### Instalation : 
+
+```
+apt-get install -y  libvirt-bin  python-libvirt  virtinst
+
+```
 
 ## Xen
 
@@ -80,8 +89,90 @@ After: 4.4.0-47-generic #68-Ubuntu SMP Wed Oct 26 19:39:52 UTC 2016
 
 ####  From Sources
 
+* Following the instruction on 
+    - https://wiki.xenproject.org/wiki/Compiling_Xen_From_Source
+    - http://www.cnblogs.com/wubin91/p/4008099.html
+
+*  :warning:   For building xen 4.4.1 I choosed to use the ubuntu 14.04 since it has the 4.9 version of GCC that leads to less error when compiling the old XEN version  :warning:
 
 
+
+* Adding dependencies :
+
+ - Run above script 
+
+```sh
+
+set -o errexit
+
+sudo apt-get -y install build-essential
+
+sudo apt-get -y install bcc bin86 gawk bridge-utils iproute libcurl3 libcurl4-openssl-dev bzip2 module-init-tools transfig tgif 
+sudo apt-get -y install texinfo texlive-latex-base texlive-latex-recommended texlive-fonts-extra texlive-fonts-recommended pciutils-dev mercurial libjpeg-dev
+sudo apt-get -y  install make gcc libc6-dev zlib1g-dev python python-dev python-twisted libncurses5-dev patch libvncserver-dev libsdl-dev 
+sudo apt-get -y  install iasl libbz2-dev e2fslibs-dev git-core uuid-dev ocaml ocaml-findlib libx11-dev bison flex xz-utils libyajl-dev
+sudo apt-get -y  install gettext libpixman-1-dev libaio-dev markdown pandoc
+sudo  apt-get install -y libc6-dev-i386
+sudo apt-get install -y  libssl-dev
+```
+
+
+- clone, configure and install 
+
+
+```
+git clone git://xenbits.xen.org/xen.git
+git checkout RELEASE-4.4.1
+
+cd ~
+git clone https://github.com/hinj/hInjector.git
+cd xen
+patch -p1  < ../hInjector/hInjector.patch
+find . -name \*.\[ch\] -exec  grep  'hinjector_filt' {} \; | wc -l 
+
+./configure --enable-systemd
+make world
+make install
+
+sudo update-rc.d xencommons defaults 19 18
+sudo update-rc.d xendomains defaults 21 20
+sudo update-rc.d xen-watchdog defaults 22 23
+
+
+awk '/menuentry/ && /class/ {count++; print count-1"****"$0 }' /boot/grub/grub.cfg | grep -i "Xen" 
+
+# update grub with the apropriate index (in this case 3)
+sudo sed -i 's/GRUB_DEFAULT=[0-9]/GRUB_DEFAULT=3/' /etc/default/grub
+sudo update-grub
+
+# reboot
+
+sudo /sbin/ldconfig
+
+```
+
+
+
+-  Applying it: 
+-  
+```
+cd xen-4.4.1
+patch -p1  < subscript.patch
+# check if it was applied 
+grep SYMBOLS_ORIGIN -A2  xen/common/symbols.c
+```
+
+
+- Compiling it:
+
+```
+make dist
+make debball  # to create a installed deb to another host!
+dpkg -i --force-overwrite xen-upstream-4.4.1.deb
+/sbin/ldconfig
+update-grub
+
+```
 
 ### Creating images
 
@@ -178,6 +269,20 @@ sudo xen-create-image --hostname=testxn4 \
   --dist=xenial
 
 
+# For compiling Xen 
+
+
+sudo xen-create-image --hostname=ubuntu14.04 \
+  --memory=2gb \
+  --vcpus=2 \
+  --lvm=xubuntu-vg \
+  --size=10gb \
+  --dhcp \
+  --bridge=virbr0 \
+  --pygrub \
+  --dist=trusty
+
+
 ```
 
  * The log file for this operation can be found in `/var/log/xen-tools/testxn4.log`. The result output is:  
@@ -246,6 +351,66 @@ sudo xl console testxn4
 ```
 
 
+* Other xm : 
+
+```
+General Information
+--------------------
+Hostname       :  ubuntu14.04
+Distribution   :  trusty
+Mirror         :  http://archive.ubuntu.com/ubuntu
+Partitions     :  swap            128M  (swap)
+                  /   `
+
+Image type     :  full
+Memory size    :  2gb
+Bootloader     :  pygrub
+
+Networking Information
+----------------------
+IP Address     : DHCP [MAC: 00:16:3E:51:2B:59]
+
+
+Creating swap on /dev/xubuntu-vg/ubuntu14.04-swap
+Done
+
+Creating ext3 filesystem on /dev/xubuntu-vg/ubuntu14.04-disk
+Done
+Installation method: debootstrap
+Done
+
+Running hooks
+Done
+
+No role scripts were specified.  Skipping
+
+Creating Xen configuration file
+Done
+
+No role scripts were specified.  Skipping
+Setting up root password
+Generating a password for the new guest.
+All done
+
+
+Logfile produced at:
+         /var/log/xen-tools/ubuntu14.04.log
+
+Installation Summary
+---------------------
+Hostname        :  ubuntu14.04
+Distribution    :  trusty
+MAC Address     :  00:16:3E:51:2B:59
+IP Address(es)  :  dynamic
+SSH Fingerprint :  SHA256:vCqjPHJgcbramAl/AQ2fCCytesE0Jit9zdEiAR2wFlM (DSA)
+SSH Fingerprint :  SHA256:Hr8XEeOatp1O2eIejUhl1q64py5Wh7eLII3Rfx6NNl0 (ECDSA)
+SSH Fingerprint :  SHA256:yIXKtt9wFES0Xv8/bjwQFbwsdKbV4zjVZQQubWfTPXw (ED25519)
+SSH Fingerprint :  SHA256:00p/DK5JbtYs/I81+EBxQXra3Zykstj7mU4Elx44E6A (RSA)
+Root Password   :  2wJvKXAvAJu7cc2egacsVjd
+```
+
+
+
 * Note: The command above failed with the error: `libxl: error: libxl_device.c:1138:device_hotplug_child_death_cb: script: Could not find bridge device xenbr0`. Then if checked that the configured bridge was the virbr0 (`brctl show`) and changed the `/etc/xen/testxn4.cfg` to have the vif line to `vif = [ 'mac=00:16:3E:CA:B6:65,bridge=virbr0' ]`
 
 
@@ -295,3 +460,13 @@ iptables -t nat -A PREROUTING -p tcp -d 200.131.6.113 --dport 50022 -j DNAT --to
 
 help for migration
 grantmasterflash@gmail.com
+
+
+
+```
+# if ubuntu 16.04
+rm /usr/bin/gcc
+ln -s /usr/bin/gcc-4.9 /usr/bin/gcc
+CC=gcc-4.9 ./configure --enable-systemd
+CC=gcc-4.9 make world
+```
