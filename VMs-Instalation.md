@@ -1,13 +1,5 @@
 # Help on how to install, clone and manipulate the VMs
 
-#  Maybe, but too complicated
-https://www.rivy.org/2013/02/creating-a-kvm-virtual-machine/
-
-
-# Good Reference 
-https://raymii.org/s/articles/virt-install_introduction_and_copy_paste_distro_install_commands.html
-
-
 
 # Conventions
 
@@ -379,49 +371,6 @@ Also I've noticed that there's no transaction sent to the vmee. I've sniffed the
 
 ```
 
-
-
-# Utilities for inspecting all VMs
-
-I've created those alias to ease the work when inspecting configurations on the VMs.
-
-```bash
-function runAt(){
-    TARGET=$1
-    shift;
-    for i in `cat /etc/hosts | grep $TARGET | awk '{print $2}'`; do  
-        echo $i; 
-        ssh $i $@; 
-    done
-}
-
-
-alias runatall="runAt tpc-g"
-alias runata="runAt tpc-g[0-9]a"
-alias runatb="runAt tpc-g[0-9]b"
-
-
-
-# Usage :
-# $1 ->target filter
-# $2 ->directory target
-# $3 ->files
-function copyTo(){
-    TARGET=$1
-    shift;
-    TARGET_DIR=$1
-    shift;
-    for i in `cat /etc/hosts | grep $TARGET | awk '{print $2}'`; do  
-        echo $i; 
-        scp $@ ${i}:${TARGET_DIR} 
-    done   
-}
-
-
-alias copytoall="copyTo tpc-g"
-alias copytoa="copyTo tpc-g[0-9]a"
-alias copytob="copyTo tpc-g[0-9]b"
-```
 
 
 # TODO: 

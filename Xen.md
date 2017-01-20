@@ -317,3 +317,7 @@ root@oxum:/home/ubuntu#
 # TODOs Desesperadores: 
 
  - Tentar o virsh novamente com o --connect qemu:///system \  (https://www.cyberciti.biz/tips/tag/xen)
+
+
+
+for i in `xl list | cut -f1 -d' ' | grep tpc-`; do echo yes | ssh postgres@${i} pwd; done
