@@ -1,4 +1,4 @@
-#hInjector
+# hInjector
 
 https://github.com/hinj/hInjector
 
@@ -43,8 +43,11 @@ sudo find / -path '*asm/xen/interface.h' -exec grep     xen_pfn_t  {} \;
 
 ## Install dependencies:
 
-```
+```sh
+# debian like 
 sudo apt-get install linux-headers-$(uname -r)
+# redhat like
+yum install kernel-devel
 ```
 
 ## Note:

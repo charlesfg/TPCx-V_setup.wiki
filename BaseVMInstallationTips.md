@@ -39,10 +39,16 @@ alternatives --install /usr/bin/java java /opt/jdk1.7.0_79/bin/java 2
 alternatives --config java
 
 alternatives --install /usr/bin/jar jar /opt/jdk1.7.0_79/bin/jar 2
-alternatives --install /usr/bin/javac javac /opt/jdk1.7.0_79/bin/javac 2
 alternatives --set jar /opt/jdk1.7.0_79/bin/jar
+
+alternatives --install /usr/bin/javac javac /opt/jdk1.7.0_79/bin/javac 2
 alternatives --set javac /opt/jdk1.7.0_79/bin/javac
 
+alternatives --install /usr/bin/javah javah /opt/jdk1.7.0_79/bin/javah 2
+alternatives --set javah /opt/jdk1.7.0_79/bin/javah
+
+alternatives --install /usr/bin/rmic rmic /opt/jdk1.7.0_79/bin/rmic 2
+alternatives --set rmic /opt/jdk1.7.0_79/bin/rmic
 ```
 
 

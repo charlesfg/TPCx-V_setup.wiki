@@ -56,9 +56,9 @@ git clone git://xenbits.xen.org/xen.git
 git checkout RELEASE-4.4.1
 
 cd ~
-git clone https://github.com/hinj/hInjector.git
+git clone git@gitlab.dei.uc.pt:nuno/xeratool.git
 cd xen
-patch -p1  < ../hInjector/hInjector.patch
+patch -p1  < ../xeratool/hInjector.patch
 find . -name \*.\[ch\] -exec  grep  'hinjector_filt' {} \; | wc -l 
 
 ./configure --enable-systemd
@@ -84,6 +84,84 @@ sudo update-grub
 
 
 ```
+
+
+## Xen Tunning 
+
+The Dom0 VM needs tunning since it will load a lot of resources by default. For instances using a host with 96GB of Ram and 24 CPU the Dom0 was getting, by default, 39GB of Ram and 24 vcpus which was not needed. It might a good idea dedicate a cpu core especially for systems running IO intensive guests. 
+
+
+
+* add the line for `/etc/default/grub`, then run update-grub and reboot
+
+```sh
+GRUB_CMDLINE_XEN_DEFAULT="dom0_mem=2048M,max:2048M dom0_max_vcpus=4 dom0_vcpus_pin"
+```
+
+* Prevent the dom0 to ballooned down the memory if no memory is available for creating new guests
+
+```sh
+sed -i '/autoballoon/s/^#\?autoballoon.*/autoballoon=0/'  /etc/xen/xl.conf
+```
+
+* Exclude the pinned vcpus for being used from the guest VMs
+```sh
+sed  -i 's/^\(vcpus.*\)/\1\ncpus="all,^0-3"/g' tpc*.cfg
+```
+
+
+Afert rebooting and starting all the VMs check for the allocated cpus and memory available for dom0
+
+```sh
+# show list only 2GB allocated and exclusive allocation for the vcpus
+free -h && xl vcpu-list
+root@oxum:/var/tpcv/tpc_repo/xen_install# free -h && xl vcpu-list
+             total       used       free     shared    buffers     cached
+Mem:          1,9G       345M       1,5G       1,2M        16M        79M
+-/+ buffers/cache:       248M       1,6G
+Swap:          95G         0B        95G
+Name                                ID  VCPU   CPU State   Time(s) CPU Affinity
+Domain-0                             0     0    0   -b-      14.7  0
+Domain-0                             0     1    1   -b-       9.6  1
+Domain-0                             0     2    2   r--      10.1  2
+Domain-0                             0     3    3   -b-       9.9  3
+tpc-drive                            1     0   17   -b-      10.5  4-23
+tpc-drive                            1     1    4   -b-       8.5  4-23
+tpc-g1a                              2     0   13   -b-       9.7  4-23
+tpc-g1a                              2     1   18   -b-       7.3  4-23
+tpc-g1b1                             3     0   14   -b-      10.0  4-23
+tpc-g1b1                             3     1   11   -b-       9.1  4-23
+tpc-g1b2                             4     0   16   -b-      10.1  4-23
+tpc-g1b2                             4     1    6   -b-       8.8  4-23
+tpc-g2a                              5     0   15   -b-       9.8  4-23
+tpc-g2a                              5     1   16   -b-       7.0  4-23
+tpc-g2b1                             6     0   15   -b-      10.1  4-23
+tpc-g2b1                             6     1   12   -b-       8.8  4-23
+tpc-g2b2                             7     0    5   -b-      10.4  4-23
+tpc-g2b2                             7     1   14   -b-       8.0  4-23
+tpc-g3a                              8     0   17   -b-       9.6  4-23
+tpc-g3a                              8     1   19   -b-       8.8  4-23
+tpc-g3b1                             9     0    7   -b-       9.5  4-23
+tpc-g3b1                             9     1    9   -b-       9.4  4-23
+tpc-g3b2                            10     0    7   -b-       8.6  4-23
+tpc-g3b2                            10     1   13   r--       8.0  4-23
+tpc-g4a                             11     0   21   -b-       3.8  4-23
+tpc-g4a                             11     1   23   -b-       3.2  4-23
+tpc-g4b1                            12     0    8   -b-       3.5  4-23
+tpc-g4b1                            12     1   10   -b-       1.5  4-23
+tpc-g4b2                            13     0   20   -b-       1.6  4-23
+tpc-g4b2                            13     1   17   -b-       1.9  4-23
+
+```
+
+
+
+
+
+- https://wiki.xenproject.org/wiki/Xen_Project_Best_Practices
+- https://wiki.xen.org/wiki/Tuning_Xen_for_Performance
+
+
 
 ## Network Config:
 
@@ -124,6 +202,21 @@ route add default gw 10.0.0.1
 ```
 
 
+### Tunning TCP Small Queue 
+
+- Reference: 
+- https://wiki.xen.org/wiki/Tuning_Xen_for_Performance#TCP_Small_Queue
+
+*  Enabling Single Flow Throughput
+
+```
+echo 1048576 > /proc/sys/net/ipv4/tcp_limit_output_bytes
+```
+
+* Rolling back
+```
+echo 262144 > /proc/sys/net/ipv4/tcp_limit_output_bytes
+```
 
 
 ### Creating images

@@ -68,10 +68,37 @@ alias copytob="copyTo tpc-g[0-9]b"
 
 
 
+## Add each host to list of known hosts of each vm.
+
+ - After setting up all vms, all above aliases and both root and postgres user perform the following command to avoid getting the unkown host message
+
+```sh
+echo '
+for i in `cat /etc/hosts | grep tpc-g | awk '"'"'{print $2}'"'"' `; 
+do 
+    ssh -t -o '"'"'StrictHostKeyChecking no'"'"' $i hostname && uptime; 
+done
+' > /tmp/accept_host_keys.sh
+
+
+copytoall /tmp /tmp/accept_host_keys.sh 
+runatall 'bash /tmp/accept_host_keys.sh'
+runatall 'su -u postgres "bash /tmp/accept_host_keys.sh"'
+```
+
+
 
 ## Xen Specific aliases
 
 - Alias to start|shutdown all vm or specific groups (A or B )
+
+```sh
+XEN_VM_CONFIG_HOME=/var/tpcv/tpc_repo/xen_install
+
+alias xshutall="xl list | awk 'NR>2{ print \$1}' | xargs -n1 xl shutdown"
+alias xstartall="for c in \$(ls $XEN_VM_CONFIG_HOME/tpc-*); do echo Starting \$(basename \$c) ; xl create \$c; done"
+
+```
 
 
 ## LibVirt Specific aliases

@@ -133,6 +133,35 @@ for i in `seq 1 4`; do
 done
 ```
 
+### Extend a disk
+
+ - Certainly, there is an easier and a more direct way, but this approach is safe and generates a backup
+```
+# Create a NEW extended disk 
+lvcreate -L30G -n tpc-drive_extended-disk oxum-vg
+# Clone the old data 
+dd if=/dev/oxum-vg/tpc-drive-disk of=/dev/oxum-vg/tpc-drive_extended-disk bs=512
+# I do not exactly know if this is needed but.... 
+partprobe 
+kpartx -al /dev/oxum-vg/tpc-drive_extended-disk
+# Perform an fdiks
+
+fdisk /dev/oxum-vg/tpc-drive_extended-disk
+d -Delete Partition
+n -New create new partition
+p -Primary
+1- Partition number
+Default values for size
+w -Write changes
+
+# Change configuration on VM.cfg and boot it
+# on the Guest
+
+resize2fs /dev/xvda1
+
+# Check everything
+```
+
 ## Formating all the disks 
 
 

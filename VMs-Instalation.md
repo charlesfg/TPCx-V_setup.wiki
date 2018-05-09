@@ -315,12 +315,6 @@ for i in `cat /etc/hosts | grep tpc-g | awk '{print $2}' `; do su postgres -c "s
 * for some reason the checksum step failed and you should rsync the /opt/VDriver folder on the tpc-gXbY vms.
 
 
-```
-for i in `cat /etc/hosts | grep tpc-g | awk '{print $2}' `; 
-do 
-    ssh -o 'StrictHostKeyChecking no'  $i hostname && uptime; 
-done
-```
 
 
 
