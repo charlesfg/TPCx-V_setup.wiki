@@ -126,3 +126,16 @@ restorecon -R -v /root/.ssh
 
 ```
 
+
+
+
+# checklist after finishing 2.1.4 Version
+
+- Install the pgstatspack at the database VMs
+- lvremove oxum-vg/tpc--v2-swap
+- lvremove oxum-vg/tpc-tpc-g1b2-v2-disk
+- lvremove oxum-vg/tpc-tpc-g1b2-v2-swap
+- ssh scripts
+
+
+- 

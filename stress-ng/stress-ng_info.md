@@ -7,8 +7,16 @@ stress-ng
 
 
 
+Create User:
 
-
+```
+sudo useradd wl_user
+cp -v run_background_work.sh ~wl_user
+cp -rv stress-ng-0.07.28 ~wl_user
+cp kill_background_work.sh ~wl_user
+chown wl_user:wl_user -Rv ~wl_user
+# Change the script to pwd to wl_user before running
+```
 
 
 # Test  A
@@ -31,6 +39,18 @@ memory.
 ./stress-ng --sock 2 -t 2 --times 
 
 
+# Test to force CPU
+
+```
+./stress-ng --cpu 2 --cpu-load 90 --io 2 --vm 1  --timeout 30s
+```
+
+
+# Test to force Disk
+
+```
+./stress-ng --io 2 --hdd 4 --vm 1 --hdd-opts dsync --timeout 30s
+```
 
 af-alg
 aio

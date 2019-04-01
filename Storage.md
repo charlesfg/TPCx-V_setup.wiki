@@ -136,11 +136,17 @@ done
 ### Extend a disk
 
  - Certainly, there is an easier and a more direct way, but this approach is safe and generates a backup
+
+***
+Do not need to copy the block, just perform the fdisk before resize2fs 
+***
+
 ```
 # Create a NEW extended disk 
 lvcreate -L30G -n tpc-drive_extended-disk oxum-vg
 # Clone the old data 
-dd if=/dev/oxum-vg/tpc-drive-disk of=/dev/oxum-vg/tpc-drive_extended-disk bs=512
+dd if=/dev/oxum-vg/tpc-drive-disk of=/dev/oxum-vg/tpc-drive_extended-disk bs=512MB oflag=dsync 
+pv < /dev/sda > /dev/sdb
 # I do not exactly know if this is needed but.... 
 partprobe 
 kpartx -al /dev/oxum-vg/tpc-drive_extended-disk
@@ -153,6 +159,7 @@ p -Primary
 1- Partition number
 Default values for size
 w -Write changes
+(echo d; echo n; echo p; echo 1; echo ; echo; echo w) | fdisk /dev/xvdc
 
 # Change configuration on VM.cfg and boot it
 # on the Guest
@@ -161,6 +168,13 @@ resize2fs /dev/xvda1
 
 # Check everything
 ```
+
+## Cloning the dbstores
+
+```bash
+
+```
+
 
 ## Formating all the disks 
 

@@ -73,17 +73,28 @@ alias copytob="copyTo tpc-g[0-9]b"
  - After setting up all vms, all above aliases and both root and postgres user perform the following command to avoid getting the unkown host message
 
 ```sh
+
 echo '
-for i in `cat /etc/hosts | grep tpc-g | awk '"'"'{print $2}'"'"' `; 
+for i in 127.0.0.1 localhost 150.164.203.70 tpc-drive 10.0.0.31 tpc-g1a 10.0.0.32 tpc-g1b1 10.0.0.33 tpc-g1b2 10.0.0.34 tpc-g2a 10.0.0.35 tpc-g2b1 10.0.0.36 tpc-g2b2 10.0.0.37 tpc-g3a 10.0.0.38 tpc-g3b1 10.0.0.39 tpc-g3b2 10.0.0.40 tpc-g4a 10.0.0.41 tpc-g4b1 10.0.0.42 tpc-g4b2; 
 do 
-    ssh -t -o '"'"'StrictHostKeyChecking no'"'"' $i hostname && uptime; 
+    ssh -t -o '"'"'StrictHostKeyChecking no'"'"' $i hostname && uptime;     
+done
+' > /tmp/accept_host_keys.sh
+
+
+
+
+echo '
+for i in `cat /etc/hosts | grep tpc- | awk '"'"'{print $2}'"'"' `; 
+do 
+    ssh -t -o '"'"'StrictHostKeyChecking no'"'"' $i hostname && uptime;     
 done
 ' > /tmp/accept_host_keys.sh
 
 
 copytoall /tmp /tmp/accept_host_keys.sh 
 runatall 'bash /tmp/accept_host_keys.sh'
-runatall 'su -u postgres "bash /tmp/accept_host_keys.sh"'
+runatall 'su -l postgres -c "/bin/bash /tmp/accept_host_keys.sh"'
 ```
 
 

@@ -202,6 +202,34 @@ route add default gw 10.0.0.1
 ```
 
 
+##  Configuring the tpc-drive externally
+
+- References:
+  + https://www.centos.org/docs/5/html/Deployment_Guide-en-US/s1-dhcp-configuring-client.html
+
+Infos:
+  - tpc-drive IP: 150.164.203.70
+  - oxum IP: 150.164.203.68
+
+```sh
+# on tpc-drive dinamically
+route add -net 10.0.0.0 netmask 255.255.255.0 gw 150.164.203.68
+# OR
+# statically
+echo '10.0.0.0/24 via 150.164.203.68' >> /etc/sysconfig/network-scripts/route-eth0
+```
+
+
+```sh
+runatall 'sed -i "/tpc-drive/ {s/10.0.0.30/150.164.203.70/g;}"' /etc/hosts
+```
+
+
+```sh
+sed -i "s/tpc-drive\"/tpc-driver\"/g" vcfg.properties 
+
+```
+
 ### Tunning TCP Small Queue 
 
 - Reference: 
@@ -357,7 +385,7 @@ done
 
 
 
-``` 
+```
 
 
 ```
