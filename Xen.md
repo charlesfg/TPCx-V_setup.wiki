@@ -42,7 +42,7 @@ sudo apt-get -y install bcc bin86 gawk bridge-utils iproute libcurl3 libcurl4-op
 sudo apt-get -y install texinfo texlive-latex-base texlive-latex-recommended texlive-fonts-extra texlive-fonts-recommended pciutils-dev mercurial libjpeg-dev
 sudo apt-get -y  install make gcc libc6-dev zlib1g-dev python python-dev python-twisted libncurses5-dev patch libvncserver-dev libsdl-dev 
 sudo apt-get -y  install iasl libbz2-dev e2fslibs-dev git-core uuid-dev ocaml ocaml-findlib libx11-dev bison flex xz-utils libyajl-dev
-sudo apt-get -y  install gettext libpixman-1-dev libaio-dev markdown pandoc
+sudo apt-get -y  install gettext libpixman-1-dev libaio-dev markdown pandoc fakeroot
 sudo  apt-get install -y libc6-dev-i386
 sudo apt-get install -y  libssl-dev
 ```
@@ -71,6 +71,8 @@ sudo update-rc.d xencommons defaults 19 18
 sudo update-rc.d xendomains defaults 21 20
 sudo update-rc.d xen-watchdog defaults 22 23
 
+dpkg-divert --divert /etc/grub.d/08_linux_xen --rename /etc/grub.d/20_linux_xen
+
 sudo update-grub
 
 awk '/menuentry/ && /class/ {count++; print count-1"****"$0 }' /boot/grub/grub.cfg | grep -i "Xen" 
@@ -82,6 +84,31 @@ sudo update-grub
 # reboot
 
 
+
+```
+
+## Checking Xen Instalation
+
+```
+ egrep '(vmx|svm|hypervisor)' /proc/cpuinfo 
+ xl dmesg
+
+```
+
+
+## Configure lvm
+
+```sh
+# Install lvm
+sudo apt-get install lvm2
+# Check which block to use
+lsblk -o "NAME,MAJ:MIN,RM,SIZE,RO,FSTYPE,MOUNTPOINT,UUID"
+# sdc/1 sdd/1
+sudo pvcreate /dev/sdc1  
+sudo vgcreate vg0 /dev/sdc1  
+sudo lvcreate -n tpc-tenant-disk -L 30G vg0
+sudo lvcreate -n tpc-tenant-swap -L 4G vg0
+sudo mkswap /dev/vg0/tpc-tenant-swap
 
 ```
 
@@ -171,8 +198,9 @@ tpc-g4b2                            13     1   17   -b-       1.9  4-23
 - http://askubuntu.com/questions/119393/how-to-save-rules-of-the-iptables
 
 * add to /etc/network/interfaces
-```
-# Xen bridge
+
+```sh
+# Xen bridge  - you can also use the 192.168.0.0
 auto xenbr0
 iface xenbr0 inet static
         bridge_ports none
@@ -185,12 +213,12 @@ iface xenbr0 inet static
 ```
 
 * then: 
-```
-# also edit /etc/sysctl.conf
+```sh
+#sudo sysctl -w net.ipv4.ip_forward=1 also edit /etc/sysctl.conf
 sudo sysctl -w net.ipv4.ip_forward=1
 
-iptables -A FORWARD --in-interface xenbr0 -j ACCEPT
-iptables --table nat -A POSTROUTING --out-interface XXXX -j MASQUERADE
+sudo iptables -A FORWARD --in-interface xenbr0 -j ACCEPT
+sudo iptables --table nat -A POSTROUTING --out-interface XXXX -j MASQUERADE
 
 sudo apt-get install iptables-persistent
 sudo /etc/init.d/iptables-persistent save 

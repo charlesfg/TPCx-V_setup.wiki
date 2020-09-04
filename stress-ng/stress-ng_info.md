@@ -51,7 +51,7 @@ memory.
 ```
 ./stress-ng --io 2 --hdd 4 --vm 1 --hdd-opts dsync --timeout 30s
 ```
-
+```
 af-alg
 aio
 aiol
@@ -190,3 +190,32 @@ xattr
 yield
 zero
 zombie
+```
+
+### class 'io' stressors: 
+
+```
+ −−aio N
+start N workers that issue multiple small asynchronous I/O writes and reads on a relatively small
+temporary file using the POSIX aio interface. This will just hit the file system cache and soak up a
+lot of user and kernel time in issuing and handling I/O requests. By default, each worker process
+will handle 16 concurrent I/O requests.
+
+−−aiol N
+start N workers that issue multiple 4K random asynchronous I/O writes using the Linux aio system
+calls io_setup(2), io_submit(2), io_getevents(2) and io_destroy(2). By default, each worker
+process will handle 16 concurrent I/O requests
+
+−d N, −−hdd N
+start N workers continually writing, reading and removing temporary files. The default mode is to
+stress test sequential writes and reads. With the −−aggressive option enabled without any
+−−hdd−opts options the hdd stressor will work through all the −−hdd−opt options one by one to
+coverarange of I/O options.
+
+ - readahead 
+ - seek 
+ - sync_file
+
+```
+
+ 
